@@ -61,7 +61,7 @@ def compute_spectral_errors(
     pg_db = 10.0 * np.log10(pg / (p_ref**2))
 
     # Trapezoidal integrals across [f_min, f_max], averaged over all N_u modes
-    _trapz = getattr(np, "trapezoid", np.trapz)
+    _trapz = np.trapezoid if hasattr(np, "trapezoid") else getattr(np, "trapz")
     e_psd_modes = _trapz(np.abs(pv - pg), f_band, axis=0)
     e_psd_db_modes = _trapz(np.abs(pv_db - pg_db), f_band, axis=0)
 
