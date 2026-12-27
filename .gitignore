@@ -1,0 +1,23 @@
+# Virtual environments and caches
+madhavam/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+
+# Large data, weights, and run logs
+data/raw/
+data/processed/
+models/
+logs/
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.pkl
+*.joblib
+*.mat
+*.cgns
+*.out
+*.err
