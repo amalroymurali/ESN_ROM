@@ -6,8 +6,7 @@ training:
   train_loss: "rmse"
   vpt_threshold: 0.4
   selection_metric: "E_PSD_dB"
-  stage2_jax_refinement: false
-  n_trials: 40
+  n_trials: 25
   N_seed: 5
   base_seed: 100
   n_monitor_signal: 10
@@ -20,8 +19,21 @@ training:
   archive_configs: true
   search_bounds:
     N_r: [600, 1000, 1400]
-    rho: [0.70, 1.15]
-    alpha: [0.05, 0.80]
-    sigma_in: [0.05, 1.00]
-    beta: [1.0e-8, 1.0e-1]
-    sigma_noise: [0.0, 5.0e-2]
+    rho: [0.45, 1.05]
+    alpha: [0.15, 0.80]
+    sigma_in: [0.05, 0.80]
+    beta: [1.0e-8, 1.0e-2]
+    sigma_noise: [0.0, 3.0e-2]
+  stage2_jax_refinement: true
+  stage2:
+    n_steps: 1000
+    lr: 1.0e-4
+    rollout_horizon: 32
+    n_rollout_windows: 8
+    w_rollout: 0.5
+    w_spec: 0.05
+    grad_clip_norm: 1.0
+    gif_frames: 1000
+    gif_fps: 20
+    gif_filename: "training_evolution_1000frames.gif"
+    snapshot_every: 100

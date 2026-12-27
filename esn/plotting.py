@@ -220,3 +220,158 @@ def plot_extrapolation_diagnostics(
     fig.tight_layout()
     fig.savefig(save_path, dpi=150)
     plt.close(fig)
+
+
+class TrainingGifRecorder:
+    """Fast single-figure renderer that compiles 1,000 training frames into an animated GIF."""
+
+    def __init__(
+        self,
+        y_val: np.ndarray,
+        spectral_cfg: dict,
+        total_frames: int = 1000,
+        fps: int = 20,
+        dpi: int = 90,
+    ) -> None:
+        from PIL import Image
+
+        self._Image = Image
+        self.y_val = y_val
+        self.spectral_cfg = spectral_cfg
+        self.total_frames = total_frames
+        self.fps = fps
+        self.fs = float(spectral_cfg["f_s"])
+        self.floor = float(spectral_cfg.get("psd_floor", 1e-16))
+        self.p_ref = float(spectral_cfg.get("p_ref", 1.0))
+        self.f_bpf = float(spectral_cfg.get("f_BPF", 300.0))
+
+        # Precompute validation PSD and display window (first 400 steps = 40 ms = 12 BPF cycles)
+        self.n_zoom = min(400, y_val.shape[0])
+        self.t_zoom = np.arange(self.n_zoom, dtype=np.float64) / self.fs
+        freqs, p_val = compute_welch_psd(y_val, spectral_cfg)
+        f_min = float(spectral_cfg.get("f_min", freqs[1] if len(freqs) > 1 else freqs[0]))
+        self.f_mask = freqs >= f_min - 1e-9
+        self.f_plot = freqs[self.f_mask]
+        self.pv_avg_db = 10.0 * np.log10(
+            np.maximum(np.mean(p_val[self.f_mask], axis=1), self.floor) / (self.p_ref**2)
+        )
+
+        # Build reusable compact figure (720 x 405 px at 90 dpi)
+        self.fig, axes = plt.subplots(2, 2, figsize=(8.0, 4.5), dpi=dpi)
+        self.ax_m1, self.ax_psd = axes[0, 0], axes[0, 1]
+        self.ax_m5, self.ax_err = axes[1, 0], axes[1, 1]
+
+        # Panel 1: Mode 1 signal overlay
+        self.ax_m1.plot(self.t_zoom, y_val[: self.n_zoom, 0], color="#1f4e79", lw=1.0, label="Val")
+        (self.line_m1,) = self.ax_m1.plot(
+            self.t_zoom, np.zeros(self.n_zoom), color="#d95f02", lw=0.9, ls="--", label="ESN"
+        )
+        y1_lim = float(np.max(np.abs(y_val[:, 0]))) * 1.35 + 1e-6
+        self.ax_m1.set_ylim(-y1_lim, y1_lim)
+        self.ax_m1.set_ylabel("Mode 1")
+        self.ax_m1.set_title("Time series (Mode 1, 40 ms)", fontsize=9)
+        self.ax_m1.grid(True, alpha=0.25)
+        self.ax_m1.legend(loc="upper right", fontsize=7)
+
+        # Panel 2: Mode 5 signal overlay
+        self.ax_m5.plot(self.t_zoom, y_val[: self.n_zoom, 4], color="#1f4e79", lw=1.0, label="Val")
+        (self.line_m5,) = self.ax_m5.plot(
+            self.t_zoom, np.zeros(self.n_zoom), color="#d95f02", lw=0.9, ls="--", label="ESN"
+        )
+        y5_lim = float(np.max(np.abs(y_val[:, 4]))) * 1.35 + 1e-6
+        self.ax_m5.set_ylim(-y5_lim, y5_lim)
+        self.ax_m5.set_xlabel("Time [s]")
+        self.ax_m5.set_ylabel("Mode 5")
+        self.ax_m5.set_title("Time series (Mode 5, 40 ms)", fontsize=9)
+        self.ax_m5.grid(True, alpha=0.25)
+
+        # Panel 3: Mode-averaged Welch PSD
+        self.ax_psd.semilogx(self.f_plot, self.pv_avg_db, color="#1f4e79", lw=1.3, label="Val PSD")
+        (self.line_psd,) = self.ax_psd.semilogx(
+            self.f_plot, self.pv_avg_db, color="#d95f02", lw=1.1, ls="--", label="ESN PSD"
+        )
+        for k in (1, 2, 3):
+            self.ax_psd.axvline(k * self.f_bpf, color="gray", lw=0.6, ls=":", alpha=0.6)
+        psd_lo = float(np.min(self.pv_avg_db)) - 12.0
+        psd_hi = float(np.max(self.pv_avg_db)) + 8.0
+        self.ax_psd.set_ylim(psd_lo, psd_hi)
+        self.ax_psd.set_ylabel("PSD [dB / Hz]")
+        self.ax_psd.set_title("Welch PSD (1000-step rollout)", fontsize=9)
+        self.ax_psd.grid(True, which="both", alpha=0.25)
+        self.ax_psd.legend(loc="lower left", fontsize=7)
+
+        # Panel 4: Live PSD error convergence curve
+        (self.line_err,) = self.ax_err.plot([], [], color="#7570b3", lw=1.1, label="PSD err [dB]")
+        (self.line_best,) = self.ax_err.plot([], [], color="#1b9e77", lw=1.3, label="Best [dB]")
+        self.ax_err.axhline(2.0, color="gray", lw=0.8, ls="--", label="2.0 dB target")
+        self.ax_err.set_xlim(1, max(2, total_frames))
+        self.ax_err.set_ylim(0.0, 25.0)
+        self.ax_err.set_xlabel("Training iteration")
+        self.ax_err.set_ylabel("Mean PSD err [dB]")
+        self.ax_err.set_title("Fourier PSD error convergence", fontsize=9)
+        self.ax_err.grid(True, alpha=0.25)
+        self.ax_err.legend(loc="upper right", fontsize=7)
+
+        self.suptitle = self.fig.suptitle("", fontsize=9.5)
+        self.fig.tight_layout(rect=[0.0, 0.0, 1.0, 0.93])
+
+        self.steps: list[int] = []
+        self.errs: list[float] = []
+        self.best_errs: list[float] = []
+        self.frames: list = []
+
+    def add_frame(
+        self,
+        step: int,
+        y_gen_raw: np.ndarray,
+        mean_psd_err_db: float,
+        e_psd: float,
+        rmse_1step: float,
+        vpt_steps: int,
+    ) -> None:
+        _, p_gen = compute_welch_psd(y_gen_raw, self.spectral_cfg)
+        pg_avg_db = 10.0 * np.log10(
+            np.maximum(np.mean(p_gen[self.f_mask], axis=1), self.floor) / (self.p_ref**2)
+        )
+
+        self.line_m1.set_ydata(y_gen_raw[: self.n_zoom, 0])
+        self.line_m5.set_ydata(y_gen_raw[: self.n_zoom, 4])
+        self.line_psd.set_ydata(pg_avg_db)
+
+        clipped_err = float(min(mean_psd_err_db, 40.0))
+        self.steps.append(step)
+        self.errs.append(clipped_err)
+        best_so_far = min(self.best_errs[-1], clipped_err) if self.best_errs else clipped_err
+        self.best_errs.append(best_so_far)
+
+        self.line_err.set_data(self.steps, self.errs)
+        self.line_best.set_data(self.steps, self.best_errs)
+        ymax = max(10.0, min(30.0, max(self.errs) * 1.15))
+        self.ax_err.set_ylim(0.0, ymax)
+
+        self.suptitle.set_text(
+            f"Step {step:04d}/{self.total_frames} | PSD err={mean_psd_err_db:.2f} dB "
+            f"(best {best_so_far:.2f} dB) | E_PSD={e_psd:.3e} | 1-step RMSE={rmse_1step:.4f} | VPT={vpt_steps}"
+        )
+
+        self.fig.canvas.draw()
+        rgba = np.asarray(self.fig.canvas.buffer_rgba())
+        img = self._Image.fromarray(rgba[:, :, :3]).quantize(colors=64, method=self._Image.Quantize.FASTOCTREE)
+        self.frames.append(img)
+
+    def save(self, save_path: str) -> int:
+        if not self.frames:
+            plt.close(self.fig)
+            return 0
+        duration_ms = max(20, int(round(1000.0 / self.fps)))
+        self.frames[0].save(
+            save_path,
+            save_all=True,
+            append_images=self.frames[1:],
+            duration=duration_ms,
+            loop=0,
+            optimize=True,
+        )
+        n_saved = len(self.frames)
+        plt.close(self.fig)
+        return n_saved
