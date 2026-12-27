@@ -1,0 +1,27 @@
+training:
+  solver: "ridge"
+  validation_mode: "recycle_closed_loop"
+  K_win: 5
+  L_rv: 1000
+  train_loss: "rmse"
+  vpt_threshold: 0.4
+  selection_metric: "E_PSD_dB"
+  stage2_jax_refinement: false
+  n_trials: 40
+  N_seed: 5
+  base_seed: 100
+  n_monitor_signal: 10
+  monitor_modes: [0, 1, 4, 9]
+  plot_raw_vs_pred: true
+  plot_val_vs_gen_psd: true
+  log_dir: "logs"
+  model_dir: "models"
+  metrics_file: "metrics.csv"
+  archive_configs: true
+  search_bounds:
+    N_r: [600, 1000, 1400]
+    rho: [0.70, 1.15]
+    alpha: [0.05, 0.80]
+    sigma_in: [0.05, 1.00]
+    beta: [1.0e-8, 1.0e-1]
+    sigma_noise: [0.0, 5.0e-2]

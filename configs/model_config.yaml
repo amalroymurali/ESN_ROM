@@ -1,0 +1,20 @@
+model:
+  backend: "jax"
+  jax_enable_x64: true
+  dtype: "float64"
+  N_layers: 1
+  N_r: 1000
+  N_r_min: 500
+  N_r_max: 2000
+  activation: "tanh"
+  p_conn: 0.10
+  b_in: 1.0
+  readout_order: 2
+  use_rotor_phase: false
+  use_stochastic_forcing: false
+  baseline:
+    rho: 0.95
+    alpha: 0.25
+    sigma_in: 0.20
+    beta: 1.0e-5
+    sigma_noise: 1.0e-3

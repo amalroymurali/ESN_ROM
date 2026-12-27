@@ -1,0 +1,14 @@
+prediction:
+  model_path: "models/esn_best.npz"
+  output_dir: "models/prediction_outputs"
+  N_val_rollout: 1000
+  N_extrap: 10000
+  allow_phase_substitution: false
+  acceptance:
+    max_psd_err_dB: 2.0
+    max_bpf_level_err_dB: 1.5
+    max_bpf_freq_err_bins: 1
+    max_corr_frob_err: 0.10
+    max_rollout_sigma: 5.0
+    max_var_drift: 0.10
+    max_psd_drift_dB: 1.5

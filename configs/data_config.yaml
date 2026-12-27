@@ -1,0 +1,21 @@
+data:
+  dataset_type: "synthetic_openfan_spod"
+  raw_path: "data/raw/synthetic_spod_10modes.npy"
+  processed_dir: "data/processed"
+  N_u: 10
+  N_tot: 5000
+  N_tr: 4000
+  N_wash: 200
+  N_val: 1000
+  N_extrap: 10000
+  scaler: "StandardScaler"
+  scaler_fit_split: "train"
+  seed: 42
+  synthetic:
+    f_s: 10000.0
+    dt: 1.0e-4
+    RPM: 1500.0
+    B: 12
+    f_BPF: 300.0
+    N_harmonics: 3
+    p_ref: 1.0

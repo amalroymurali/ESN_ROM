@@ -1,0 +1,7 @@
+jax[cpu]
+numpy
+scipy
+scikit-learn
+joblib
+pyyaml
+matplotlib

@@ -1,0 +1,14 @@
+spectral:
+  psd_method: "welch"
+  f_s: 10000.0
+  window: "hann"
+  nperseg: 256
+  noverlap: 128
+  nfft: 256
+  detrend: "constant"
+  scaling: "density"
+  f_min: 39.0625
+  f_max: 5000.0
+  f_BPF: 300.0
+  psd_floor: 1.0e-16
+  p_ref: 1.0
